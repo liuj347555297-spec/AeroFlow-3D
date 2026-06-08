@@ -101,6 +101,14 @@ export class SceneManager {
     if ("wheelId" in patch) this.modelManager.setWheel(patch.wheelId);
   }
 
+  loadGLBFile(file) {
+    return this.modelManager.loadGLBFile(file);
+  }
+
+  resetDefaultModel(bodyColor, wheelId) {
+    this.modelManager.resetDefaultModel(bodyColor, wheelId);
+  }
+
   start() {
     const tick = () => {
       const delta = Math.min(this.clock.getDelta(), 0.04);

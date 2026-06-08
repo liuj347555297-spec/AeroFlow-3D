@@ -143,7 +143,9 @@ button {
 
 .mode-tabs button,
 .view-buttons button,
-.wheel-title button {
+.wheel-title button,
+.model-upload button,
+.reset-model {
   color: #c9d7df;
   background: transparent;
   border-radius: 6px;
@@ -160,7 +162,9 @@ button {
 
 .mode-tabs button:hover,
 .view-buttons button:hover,
-.wheel-title button:hover {
+.wheel-title button:hover,
+.model-upload button:hover,
+.reset-model:hover {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.09);
 }
@@ -378,6 +382,106 @@ button {
 .wheel-list button.active {
   border-color: #7ce7ff;
   box-shadow: 0 0 0 2px rgba(124, 231, 255, 0.16);
+}
+
+.model-upload {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 118px;
+  padding: 14px;
+  color: #d7e4ea;
+  border: 1px dashed rgba(124, 231, 255, 0.4);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.model-upload.dragging {
+  border-color: #7ce7ff;
+  background: rgba(124, 231, 255, 0.1);
+  box-shadow: 0 0 0 2px rgba(124, 231, 255, 0.16);
+}
+
+.model-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.model-upload strong {
+  display: block;
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.model-upload p {
+  margin: 6px 0 0;
+  color: #aebfca;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.model-upload button,
+.reset-model {
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.upload-status {
+  display: grid;
+  gap: 4px;
+  min-height: 39px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  color: #b8cbd5;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.upload-status strong,
+.upload-status span,
+.upload-status small {
+  display: block;
+}
+
+.upload-status strong {
+  color: #ffffff;
+}
+
+.upload-status small {
+  color: #89a0ad;
+}
+
+.upload-status[data-status="loading"] {
+  color: #cdefff;
+  border-color: rgba(124, 231, 255, 0.36);
+}
+
+.upload-status[data-status="success"] {
+  border-color: rgba(151, 255, 207, 0.36);
+}
+
+.upload-status[data-status="error"] {
+  color: #ffd4da;
+  border-color: rgba(255, 65, 108, 0.42);
+}
+
+.reset-model {
+  width: 100%;
+  margin-top: 8px;
 }
 
 .wheel-list {
@@ -615,5 +719,13 @@ button {
 
   .swatches {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .model-upload {
+    grid-template-columns: 1fr;
+  }
+
+  .model-upload button {
+    width: 100%;
   }
 }

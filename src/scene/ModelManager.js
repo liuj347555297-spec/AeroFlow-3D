@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bodyColors } from "../data/colors.js";
 
 const wheelPositions = [
@@ -18,6 +19,9 @@ export class ModelManager {
     this.glassMaterial = null;
     this.bounds = new THREE.Box3();
     this.wheelId = "aero";
+    this.loader = new GLTFLoader();
+    this.objectUrl = null;
+    this.isCustomModel = false;
   }
 
   init() {
@@ -29,6 +33,9 @@ export class ModelManager {
   }
 
   createCar() {
+    this.clearGroup();
+    this.isCustomModel = false;
+
     this.bodyMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xf4f7f8,
       metalness: 0.2,
@@ -169,6 +176,10 @@ export class ModelManager {
   }
 
   setBodyColor(id) {
+    if (!this.bodyMaterial) {
+      return;
+    }
+
     const selected = bodyColors.find((color) => color.id === id) ?? bodyColors[0];
     this.bodyMaterial.color.set(selected.color);
     this.bodyMaterial.metalness = selected.metalness;
@@ -176,6 +187,11 @@ export class ModelManager {
   }
 
   setWheel(id) {
+    if (this.isCustomModel) {
+      this.wheelId = id;
+      return;
+    }
+
     this.wheelId = id;
     this.wheelGroups.forEach((wheel) => wheel.removeFromParent());
     this.wheelGroups = [];
@@ -277,5 +293,134 @@ export class ModelManager {
     this.wheelGroups.forEach((wheel) => {
       wheel.rotation.z -= delta * 0.55;
     });
+  }
+
+  async loadGLBFile(file) {
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    if (extension !== "glb" && extension !== "gltf") {
+      throw new Error("model.invalidFormat");
+    }
+
+    if (file.size > 80 * 1024 * 1024) {
+      throw new Error("model.tooLarge");
+    }
+
+    const url = URL.createObjectURL(file);
+
+    try {
+      const gltf = await this.loader.loadAsync(url);
+      this.clearGroup();
+      this.releaseObjectUrl();
+      this.objectUrl = url;
+      this.isCustomModel = true;
+      this.bodyMaterial = null;
+      this.glassMaterial = null;
+      this.carBodyParts = [];
+      this.wheelGroups = [];
+
+      const model = gltf.scene;
+      this.prepareUploadedModel(model);
+      this.group.add(model);
+      this.bounds.setFromObject(this.group);
+
+      return this.getModelSummary(file, model);
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+
+  resetDefaultModel(bodyColor = "pearl", wheelId = "aero") {
+    this.releaseObjectUrl();
+    this.createCar();
+    this.setBodyColor(bodyColor);
+    this.setWheel(wheelId);
+    this.bounds.setFromObject(this.group);
+  }
+
+  prepareUploadedModel(model) {
+    model.traverse((child) => {
+      if (!child.isMesh) {
+        return;
+      }
+
+      child.castShadow = true;
+      child.receiveShadow = true;
+      if (child.material) {
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        materials.forEach((material) => {
+          material.side = THREE.DoubleSide;
+          material.needsUpdate = true;
+        });
+      }
+    });
+
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const maxAxis = Math.max(size.x, size.y, size.z);
+    const scale = maxAxis > 0 ? 4.65 / maxAxis : 1;
+
+    model.position.sub(center);
+    model.scale.setScalar(scale);
+
+    const normalizedBox = new THREE.Box3().setFromObject(model);
+    const normalizedCenter = normalizedBox.getCenter(new THREE.Vector3());
+    const normalizedSize = normalizedBox.getSize(new THREE.Vector3());
+    model.position.sub(normalizedCenter);
+    model.position.y += normalizedSize.y / 2 + 0.02;
+  }
+
+  getModelSummary(file, model) {
+    let meshCount = 0;
+    let triangleCount = 0;
+
+    model.traverse((child) => {
+      if (!child.isMesh || !child.geometry) {
+        return;
+      }
+
+      meshCount += 1;
+      const geometry = child.geometry;
+      triangleCount += geometry.index ? geometry.index.count / 3 : geometry.attributes.position.count / 3;
+    });
+
+    return {
+      name: file.name,
+      sizeMb: file.size / 1024 / 1024,
+      meshCount,
+      triangleCount: Math.round(triangleCount),
+    };
+  }
+
+  clearGroup() {
+    while (this.group.children.length > 0) {
+      const child = this.group.children[0];
+      this.disposeObject(child);
+      this.group.remove(child);
+    }
+
+    this.carBodyParts = [];
+    this.wheelGroups = [];
+  }
+
+  disposeObject(object) {
+    object.traverse((child) => {
+      if (child.geometry) {
+        child.geometry.dispose();
+      }
+
+      if (child.material) {
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        materials.forEach((material) => material.dispose());
+      }
+    });
+  }
+
+  releaseObjectUrl() {
+    if (this.objectUrl) {
+      URL.revokeObjectURL(this.objectUrl);
+      this.objectUrl = null;
+    }
   }
 }

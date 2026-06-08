@@ -1,18 +1,6 @@
 export const knowledgeItems = [
-  {
-    title: "气流分离",
-    body: "车身表面的气流越连续，尾部低压区越小，视觉上可用更紧凑的蓝色流线表达顺畅绕流。",
-  },
-  {
-    title: "尾部湍流",
-    body: "车尾区域常见旋涡和乱流，本 Demo 使用红橙粒子表达高扰动区域，不代表真实 CFD 结果。",
-  },
-  {
-    title: "轮毂影响",
-    body: "更封闭的轮毂通常更利于降低局部扰动，更开放的轮毂则更直观地表达制动散热。",
-  },
-  {
-    title: "轮胎取向",
-    body: "静音、抓地、能耗、散热、耐磨之间常有取舍，科普展示应避免对具体品牌或真实车型下结论。",
-  },
+  { id: "flowSeparation" },
+  { id: "rearTurbulence" },
+  { id: "wheelImpact" },
+  { id: "tireBalance" },
 ];

@@ -60,7 +60,7 @@ export class SceneManager {
     this.scene.add(grid);
 
     const tunnel = new THREE.Mesh(
-      new THREE.BoxGeometry(9.6, 2.7, 4.4),
+      new THREE.BoxGeometry(11.4, 3.0, 4.9),
       new THREE.MeshBasicMaterial({
         color: 0x1f7892,
         transparent: true,
@@ -68,7 +68,7 @@ export class SceneManager {
         wireframe: true,
       }),
     );
-    tunnel.position.set(0, 1.36, 0);
+    tunnel.position.set(0.68, 1.48, 0);
     this.scene.add(tunnel);
 
     const backdrop = new THREE.Mesh(

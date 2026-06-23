@@ -11,10 +11,21 @@ const smoothstep = (edge0, edge1, value) => {
   return t * t * (3 - 2 * t);
 };
 
+const FLOW_START_X = -4.82;
+const FLOW_END_X = 6.45;
+const FLOW_TOP_Y = 3.0;
+const FLOW_BOTTOM_Y = -0.18;
+const FLOW_SIDE_Z = 2.8;
+const DENSITY_MIN_X = -4.9;
+const DENSITY_MAX_X = 6.35;
+const DENSITY_MIN_Y = -0.2;
+const DENSITY_MAX_Y = 3.0;
+const DENSITY_MAX_Z = 2.8;
+
 export class WindTunnel {
   constructor(scene) {
     this.scene = scene;
-    this.count = window.matchMedia("(max-width: 720px)").matches ? 1300 : 2600;
+    this.count = window.matchMedia("(max-width: 720px)").matches ? 2200 : 4200;
     this.enabled = true;
     this.speed = 1.15;
     this.geometry = new THREE.BufferGeometry();
@@ -23,6 +34,10 @@ export class WindTunnel {
     this.sizes = new Float32Array(this.count);
     this.velocities = new Float32Array(this.count * 3);
     this.seeds = new Float32Array(this.count * 4);
+    this.stress = new Float32Array(this.count);
+    this.densityGridSize = { x: 34, y: 13, z: 18 };
+    this.densityGrid = new Float32Array(this.densityGridSize.x * this.densityGridSize.y * this.densityGridSize.z);
+    this.metrics = { pressure: 0, downforce: 0, friction: 0 };
     this.points = null;
     this.streamLines = new THREE.Group();
     this.emitter = new THREE.Group();
@@ -39,8 +54,8 @@ export class WindTunnel {
 
     const material = new THREE.ShaderMaterial({
       uniforms: {
-        pointScale: { value: window.matchMedia("(max-width: 720px)").matches ? 19 : 24 },
-        opacity: { value: 0.76 },
+        pointScale: { value: window.matchMedia("(max-width: 720px)").matches ? 15 : 19 },
+        opacity: { value: 0.7 },
       },
       vertexColors: true,
       transparent: true,
@@ -88,19 +103,19 @@ export class WindTunnel {
 
     for (let z = -1.8; z <= 1.8; z += 0.6) {
       const geometry = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-4.7, 0.32, z),
-        new THREE.Vector3(4.6, 0.32, z),
+        new THREE.Vector3(FLOW_START_X + 0.12, 0.32, z),
+        new THREE.Vector3(FLOW_END_X - 0.18, 0.32, z),
       ]);
       this.streamLines.add(new THREE.Line(geometry, material));
     }
 
     for (let y = 0.72; y <= 2.1; y += 0.42) {
       const geometry = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-4.7, y, -1.9),
-        new THREE.Vector3(4.6, y, -1.9),
-        new THREE.Vector3(4.6, y, 1.9),
-        new THREE.Vector3(-4.7, y, 1.9),
-        new THREE.Vector3(-4.7, y, -1.9),
+        new THREE.Vector3(FLOW_START_X + 0.12, y, -1.9),
+        new THREE.Vector3(FLOW_END_X - 0.18, y, -1.9),
+        new THREE.Vector3(FLOW_END_X - 0.18, y, 1.9),
+        new THREE.Vector3(FLOW_START_X + 0.12, y, 1.9),
+        new THREE.Vector3(FLOW_START_X + 0.12, y, -1.9),
       ]);
       this.streamLines.add(new THREE.Line(geometry, material));
     }
@@ -117,7 +132,7 @@ export class WindTunnel {
       depthWrite: false,
     });
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 3.5), material);
-    panel.position.set(-4.82, 1.18, 0);
+    panel.position.set(FLOW_START_X, 1.18, 0);
     panel.rotation.y = Math.PI / 2;
     this.emitter.add(panel);
 
@@ -128,8 +143,8 @@ export class WindTunnel {
     });
     for (let y = 0.32; y <= 2.14; y += 0.42) {
       const geometry = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-4.84, y, -1.78),
-        new THREE.Vector3(-4.84, y, 1.78),
+        new THREE.Vector3(FLOW_START_X - 0.02, y, -1.78),
+        new THREE.Vector3(FLOW_START_X - 0.02, y, 1.78),
       ]);
       this.emitter.add(new THREE.Line(geometry, ringMaterial));
     }
@@ -143,7 +158,7 @@ export class WindTunnel {
     const lowBias = index % 5 === 0;
     const wheelBias = index % 7 === 0;
 
-    this.positions[i] = -4.82 + progress * 9.35;
+    this.positions[i] = FLOW_START_X + progress * (FLOW_END_X - FLOW_START_X);
     this.positions[i + 1] = this.getEmitterY(lane, lowBias, wheelBias);
     this.positions[i + 2] = this.getEmitterZ(index, lane, wheelBias);
 
@@ -155,8 +170,9 @@ export class WindTunnel {
     this.seeds[index * 4 + 1] = lowBias ? 1 : 0;
     this.seeds[index * 4 + 2] = wheelBias ? 1 : 0;
     this.seeds[index * 4 + 3] = Math.random();
-    this.sizes[index] = lowBias || wheelBias ? 0.68 + Math.random() * 0.28 : 0.54 + Math.random() * 0.24;
-    this.writeColor(index, this.positions[i], this.positions[i + 1], this.positions[i + 2]);
+    this.sizes[index] = lowBias || wheelBias ? 0.54 + Math.random() * 0.22 : 0.42 + Math.random() * 0.18;
+    this.stress[index] = 0;
+    this.writeColor(index, this.positions[i], this.positions[i + 1], this.positions[i + 2], 0, 0, 0);
   }
 
   getEmitterY(lane, lowBias, wheelBias) {
@@ -195,6 +211,11 @@ export class WindTunnel {
     }
 
     const dt = Math.min(delta, 0.035);
+    this.metrics.pressure = 0;
+    this.metrics.downforce = 0;
+    this.metrics.friction = 0;
+    this.buildDensityGrid();
+
     for (let index = 0; index < this.count; index += 1) {
       this.updateParticle(index, dt, elapsed);
     }
@@ -221,9 +242,13 @@ export class WindTunnel {
     vz += Math.cos(elapsed * 1.4 + seed + x * 0.9) * delta * 0.045;
 
     const repulsion = this.getRepulsion(x, y, z);
+    const interaction = this.getParticleInteraction(x, y, z);
     vx += repulsion.x * delta;
     vy += repulsion.y * delta;
     vz += repulsion.z * delta;
+    vx += interaction.x * delta;
+    vy += interaction.y * delta;
+    vz += interaction.z * delta;
 
     const wake = smoothstep(1.45, 3.8, x) * (1 - smoothstep(3.9, 4.7, x));
     if (wake > 0) {
@@ -251,7 +276,7 @@ export class WindTunnel {
     vy = projected.vy ?? vy;
     vz = projected.vz ?? vz;
 
-    if (x > 4.72 || y < 0.04 || y > 2.62 || Math.abs(z) > 2.34) {
+    if (x > FLOW_END_X || y < FLOW_BOTTOM_Y || y > FLOW_TOP_Y || Math.abs(z) > FLOW_SIDE_Z) {
       this.resetParticle(index);
       return;
     }
@@ -262,7 +287,19 @@ export class WindTunnel {
     this.velocities[i] = clamp(vx, 0.45, 2.55);
     this.velocities[i + 1] = clamp(vy, -0.9, 0.9);
     this.velocities[i + 2] = clamp(vz, -1.25, 1.25);
-    this.writeColor(index, x, y, z);
+
+    const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+    const surfaceLoad = Math.min(1, repulsion.load * 0.14);
+    const densityLoad = Math.min(1, interaction.density * 0.08);
+    const frictionLoad = Math.min(1, repulsion.nearSurface * speed * 0.28);
+    const downforceLoad = Math.max(0, repulsion.y) * 0.16;
+    const stress = clamp(surfaceLoad + densityLoad * 0.35 + frictionLoad * 0.6 + downforceLoad, 0, 1);
+
+    this.metrics.pressure += surfaceLoad;
+    this.metrics.downforce += downforceLoad;
+    this.metrics.friction += frictionLoad;
+    this.stress[index] = stress;
+    this.writeColor(index, x, y, z, stress, frictionLoad, downforceLoad);
   }
 
   getRepulsion(x, y, z) {
@@ -279,6 +316,8 @@ export class WindTunnel {
       this.addSphereRepulsion(force, x, y, z, cx, cy, cz, 0.56, 4.4);
     });
 
+    force.load = Math.sqrt(force.x * force.x + force.y * force.y + force.z * force.z);
+    force.nearSurface = Math.min(1, force.load * 0.2);
     return force;
   }
 
@@ -392,13 +431,68 @@ export class WindTunnel {
     };
   }
 
-  writeColor(index, x, y, z) {
+  buildDensityGrid() {
+    this.densityGrid.fill(0);
+    for (let index = 0; index < this.count; index += 1) {
+      const i = index * 3;
+      const cell = this.getDensityCell(this.positions[i], this.positions[i + 1], this.positions[i + 2]);
+      if (cell) {
+        this.densityGrid[this.getDensityIndex(cell.x, cell.y, cell.z)] += 1;
+      }
+    }
+  }
+
+  getParticleInteraction(x, y, z) {
+    const cell = this.getDensityCell(x, y, z);
+    const force = new THREE.Vector3();
+    force.density = 0;
+    if (!cell) {
+      return force;
+    }
+
+    const center = this.readDensity(cell.x, cell.y, cell.z);
+    const dx = this.readDensity(cell.x + 1, cell.y, cell.z) - this.readDensity(cell.x - 1, cell.y, cell.z);
+    const dy = this.readDensity(cell.x, cell.y + 1, cell.z) - this.readDensity(cell.x, cell.y - 1, cell.z);
+    const dz = this.readDensity(cell.x, cell.y, cell.z + 1) - this.readDensity(cell.x, cell.y, cell.z - 1);
+    const crowding = Math.max(0, center - 6);
+
+    force.x = -dx * 0.08 - crowding * 0.015;
+    force.y = -dy * 0.11 + crowding * 0.018;
+    force.z = -dz * 0.13;
+    force.density = center;
+    return force;
+  }
+
+  getDensityCell(x, y, z) {
+    const gx = Math.floor(((x - DENSITY_MIN_X) / (DENSITY_MAX_X - DENSITY_MIN_X)) * this.densityGridSize.x);
+    const gy = Math.floor(((y - DENSITY_MIN_Y) / (DENSITY_MAX_Y - DENSITY_MIN_Y)) * this.densityGridSize.y);
+    const gz = Math.floor(((z + DENSITY_MAX_Z) / (DENSITY_MAX_Z * 2)) * this.densityGridSize.z);
+    if (gx < 0 || gy < 0 || gz < 0 || gx >= this.densityGridSize.x || gy >= this.densityGridSize.y || gz >= this.densityGridSize.z) {
+      return null;
+    }
+    return { x: gx, y: gy, z: gz };
+  }
+
+  readDensity(x, y, z) {
+    if (x < 0 || y < 0 || z < 0 || x >= this.densityGridSize.x || y >= this.densityGridSize.y || z >= this.densityGridSize.z) {
+      return 0;
+    }
+    return this.densityGrid[this.getDensityIndex(x, y, z)];
+  }
+
+  getDensityIndex(x, y, z) {
+    return x + this.densityGridSize.x * (y + this.densityGridSize.y * z);
+  }
+
+  writeColor(index, x, y, z, stress = 0, friction = 0, downforce = 0) {
     const colorIndex = index * 3;
     const wake = x > 1.55;
     const wheelWake = wake && y < 0.95 && Math.abs(z) > 0.58;
-    const color = wake
+    const flowColor = wake
       ? RED.clone().lerp(AMBER, wheelWake ? 0.42 : 0.24)
       : BLUE.clone().lerp(CYAN, 0.25 + Math.min(0.55, Math.abs(z) / 4));
+    const pressureColor = downforce > 0.1 ? RED.clone().lerp(AMBER, 0.28) : AMBER.clone().lerp(RED, friction > 0.16 ? 0.55 : 0.18);
+    const color = stress > 0.18 ? flowColor.lerp(pressureColor, clamp(stress, 0, 0.85)) : flowColor;
 
     color.toArray(this.colors, colorIndex);
   }

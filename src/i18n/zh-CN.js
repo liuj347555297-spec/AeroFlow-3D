@@ -22,7 +22,7 @@ export const zhCN = {
       light: "轻",
       medium: "中等",
     },
-    hudOn: "蓝色顺流 / 红色尾流",
+    hudOn: "蓝色顺流 / 红橙高负载与尾流",
     hudOff: "风洞已关闭",
   },
   customize: {

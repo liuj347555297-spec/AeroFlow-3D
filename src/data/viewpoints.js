@@ -25,8 +25,8 @@ export const viewpoints = [
   },
   {
     id: "wheel",
-    position: [-2.55, 1.0, 2.55],
-    target: [-1.55, 0.55, 0.96],
-    fov: 30,
+    position: [-2.75, 1.15, 2.85],
+    target: [-1.64, 0.42, 0.97],
+    fov: 34,
   },
 ];

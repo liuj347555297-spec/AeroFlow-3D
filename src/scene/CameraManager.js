@@ -22,10 +22,13 @@ export class CameraManager {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.minDistance = 2.1;
-    this.controls.maxDistance = 9.5;
+    this.controls.maxDistance = 22;
     this.controls.maxPolarAngle = Math.PI * 0.48;
     this.controls.autoRotateSpeed = 0.8;
     this.controls.update();
+    this.controls.addEventListener("start", () => {
+      this.isTransitioning = false;
+    });
   }
 
   setAspect(aspect) {
@@ -52,13 +55,16 @@ export class CameraManager {
   }
 
   getEffectiveFov(fov) {
-    if (this.aspect < 0.62) {
-      return fov + 20;
-    }
-    if (this.aspect < 0.82) {
-      return fov + 8;
-    }
-    return fov;
+    const horizontalFit = Math.max(1, 1.65 / this.aspect);
+    return Math.min(
+      90,
+      THREE.MathUtils.radToDeg(
+        2 *
+          Math.atan(
+            Math.tan(THREE.MathUtils.degToRad(fov) / 2) * horizontalFit,
+          ),
+      ),
+    );
   }
 
   update(delta) {

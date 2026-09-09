@@ -19,3 +19,6 @@ Thumbs.db
 *~
 
 screenshots/
+output/
+AGENTS.md
+.playwright-mcp/
